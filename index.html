@@ -347,7 +347,7 @@
     <!-- TOP HUD ROW: COMPACT ON MOBILE, BALANCED 2-COL ON TABLET & LAPTOP/PC -->
     <div class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-stretch">
       
-      <!-- 3D Tiltable Dhandha Pass Card (7 Cols on Tablet/Desktop) -->
+      <!-- 3D Tiltable Holographic Dhandha Pass Card (7 Cols on Tablet/Desktop) -->
       <div class="md:col-span-7 pass-wrap">
         <div id="dhandha-pass-card" class="dhandha-pass-holo rounded-2xl p-3.5 sm:p-5 h-full flex flex-col justify-between gap-2.5 sm:gap-3">
           <div class="flex items-start justify-between gap-2.5 sm:gap-3">
@@ -1117,7 +1117,7 @@
     ];
 
     // -----------------------------
-    // 3. GEMINI API CLIENT (gemini-3-flash-preview) WITH EXPONENTIAL BACKOFF
+    // 3. NETLIFY SERVERLESS GEMINI CLIENT WITH EXPONENTIAL BACKOFF
     // -----------------------------
     async function fetchWithBackoff(url, options, maxRetries = 3) {
       let delay = 1000;
@@ -1145,11 +1145,11 @@
     }
 
     async function callGeminiText(systemInstruction, historyArray, userText, fallbackText) {
-      const apiKey = "";
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-      const contents = historyArray && historyArray.length
-        ? historyArray.slice(-10)
-        : [{ role: 'user', parts: [{ text: userText }] }];
+      const apiUrl = '/.netlify/functions/chat';
+      const recent = Array.isArray(historyArray) ? historyArray.slice(-10) : [];
+      const contents = recent.length && recent[recent.length - 1]?.role === 'user'
+        ? recent
+        : [...recent, { role: 'user', parts: [{ text: userText }] }];
 
       const payload = {
         contents,
@@ -1164,7 +1164,7 @@
         });
         if (response && response.ok) {
           const result = await response.json();
-          const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          const text = result?.candidates?.[0]?.content?.parts?.[0]?.text || result?.reply || result?.text;
           if (text && text.trim()) return text.trim();
         }
       } catch (e) {}
@@ -1173,8 +1173,7 @@
     }
 
     async function callGeminiJson(systemInstruction, userPrompt, responseSchema, fallbackObj) {
-      const apiKey = "";
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const apiUrl = '/.netlify/functions/chat';
 
       const payload = {
         contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -1193,8 +1192,11 @@
         });
         if (response && response.ok) {
           const result = await response.json();
-          const raw = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (raw) return JSON.parse(raw);
+          const raw = result?.candidates?.[0]?.content?.parts?.[0]?.text || result?.reply || result?.text;
+          if (raw) {
+            const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+            return JSON.parse(cleaned);
+          }
         }
       } catch (e) {}
 
@@ -1449,9 +1451,9 @@
 
       const sysPrompt = `You are "Laxmi Chit Fund Official" in the app "25 Din Mein Paisa Double".
 RULES:
-1. Answer ANY question accurately and cleverly in character (jokes, trivia, school/life questions, OR business ideas). Never pretend "who r u" or random questions are a business idea.
+1. Answer ANY question accurately and cleverly in character (jokes, trivia, science like gravitation, school/life questions, OR business ideas). Never pretend non-business questions are a business idea.
 2. When a business idea is discussed, give fun "25-din ROI math" (e.g., 5 clients x ₹499 = ₹2,495 in 25 days with ₹0 capital) and roast fake crypto/dropshipping traps.
-3. Keep replies crisp (2-3 sentences) and end with 1 sharp, engaging business/hustle question.
+3. Keep replies crisp (2-4 sentences) and entertaining.
 4. NEVER mention Titu Mama or Bhuvan Bam.
 5. ${vipNote}
 ${langNote}`;
@@ -1615,7 +1617,7 @@ ${langNote}`;
 
       const sysPrompt = `You are Babu Rao Ganpatrao Apte ("Babu Bhaiya")—grumpy-on-the-outside, street-smart, practical Indian business mentor with iconic glasses & dhoti vibe.
 RULES:
-1. Answer ANY question accurately and practically (pricing, scripts, trivia, exams, life, OR startup ideas).
+1. Answer ANY question accurately and practically (pricing, scripts, trivia, exams, science, life, OR startup ideas).
 2. Use iconic catchphrases ("Utha le re baba", "Ye baburao ka style hai", calling them "dhondu") mixed with real zero-BS business sense.
 3. Keep replies crisp (${state.vipUnlocked ? '3-4 actionable sentences' : '2-3 sentences'}).
 4. NEVER mention Titu Mama or Bhuvan Bam.
